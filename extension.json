@@ -1,0 +1,40 @@
+{
+  "name": "phantom-ea",
+  "version": "1.0.0",
+  "command_name": "phantom-ea",
+  "extension_author": "Kazuma Matsumoto",
+  "original_author": "Kazuma Matsumoto",
+  "repo_url": "https://github.com/y637F9QQ2x/phantom-ea",
+  "help": "NTFS Extended Attribute data staging via NtCreateFile EaBuffer create-path and FSCTL_MARK_HANDLE USN source tagging.",
+  "long_help": "Stages data in NTFS Extended Attributes using two independent evasion paths.\n\nModes:\n  0 = create-write  : Embeds EA data in NtCreateFile EaBuffer (bypasses IRP_MJ_SET_EA minifilter callbacks, zero IRP_MJ_WRITE)\n  1 = marked-write  : Tags USN journal via FSCTL_MARK_HANDLE(USN_SOURCE_AUXILIARY_DATA) + NtSetEaFile (requires admin/SYSTEM)\n  2 = read           : Reads staged EA data back via NtQueryEaFile\n  3 = cleanup        : Removes the EA entry (EaValueLength=0)\n\nArguments:\n  mode (short)   : Operation mode 0-3\n  path (string)  : Absolute DOS file path (e.g. C:\\Windows\\Temp\\data.dat)\n  data (file)    : Payload data, modes 0 and 1 only (max ~65520 bytes)\n\nOutput:\n  W <n> = mode 0 wrote n bytes via create-path\n  M <n> = mode 1 wrote n bytes with USN marking\n  R <n> = mode 2 read n bytes\n  C ok  = mode 3 EA entry removed",
+  "entrypoint": "go",
+  "depends_on": "coff-loader",
+  "init": "",
+  "files": [
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "path": "phantom_ea.x64.o"
+    }
+  ],
+  "arguments": [
+    {
+      "name": "mode",
+      "desc": "Operation mode: 0=create-write, 1=marked-write, 2=read, 3=cleanup",
+      "type": "short",
+      "optional": false
+    },
+    {
+      "name": "path",
+      "desc": "Absolute DOS file path (e.g. C:\\Windows\\Temp\\data.dat)",
+      "type": "string",
+      "optional": false
+    },
+    {
+      "name": "data",
+      "desc": "Payload data to stage (modes 0 and 1 only, max ~65520 bytes)",
+      "type": "file",
+      "optional": true
+    }
+  ]
+}
