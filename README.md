@@ -1,6 +1,6 @@
 # PhantomEA
 
-Stages arbitrary data in NTFS Extended Attributes via NtCreateFile's EaBuffer parameter -- a structurally distinct I/O path that bypasses IRP_MJ_SET_EA minifilter callbacks entirely -- combined with FSCTL_MARK_HANDLE(USN_SOURCE_AUXILIARY_DATA) to suppress forensic USN journal visibility. Creates file staging with zero IRP_MJ_WRITE and zero IRP_MJ_SET_EA events.
+Stages arbitrary data in NTFS Extended Attributes via NtCreateFile's EaBuffer parameter, bypassing IRP_MJ_SET_EA minifilter callbacks, combined with FSCTL_MARK_HANDLE(USN_SOURCE_AUXILIARY_DATA) to suppress forensic USN journal visibility. Produces zero IRP_MJ_WRITE and zero IRP_MJ_SET_EA events.
 
 ## How It Works
 
@@ -13,7 +13,7 @@ NtCreateFile accepts an optional `EaBuffer` parameter containing `FILE_FULL_EA_I
 - NtSetEaFile generates `IRP_MJ_SET_EA`, which minifilters registered for that IRP major code intercept and inspect.
 - NtCreateFile with EaBuffer delivers the EA data as part of `IRP_MJ_CREATE`. Minifilters processing IRP_MJ_CREATE typically parse only the filename and access mask from the create parameters, not the embedded EA content.
 
-The result: data written to the `$EA` NTFS attribute via the create path generates **zero IRP_MJ_WRITE** and **zero IRP_MJ_SET_EA** events. The only IRP observed is IRP_MJ_CREATE, which is structurally identical to any normal file creation.
+Data written to the `$EA` NTFS attribute via the create path generates zero IRP_MJ_WRITE and zero IRP_MJ_SET_EA events. The only IRP observed is IRP_MJ_CREATE, which is structurally identical to any normal file creation.
 
 This is a monitoring gap in minifilter registration, not an API vulnerability. Minifilters that explicitly register pre/post callbacks for IRP_MJ_CREATE *and* parse the `Irp->AssociatedIrp.SystemBuffer` for EA content would detect this. In practice, this is not standard behavior.
 
@@ -105,7 +105,7 @@ ETW-TI does not instrument file I/O operations (IRP_MJ_*). The instrumented surf
 | 2 (read) | IRP_MJ_CREATE, IRP_MJ_QUERY_EA | IRP_MJ_WRITE, IRP_MJ_SET_EA |
 | 3 (cleanup) | IRP_MJ_CREATE, IRP_MJ_SET_EA | IRP_MJ_WRITE |
 
-**Key observation**: Mode 0 generates only IRP_MJ_CREATE. The EA data is embedded in the create request's system buffer and is not exposed to minifilters registered only for IRP_MJ_SET_EA. A minifilter that inspects the EA content of IRP_MJ_CREATE's `Irp->AssociatedIrp.SystemBuffer` would observe the data, but this requires explicit implementation beyond standard minifilter registration for create completion.
+Mode 0 generates only IRP_MJ_CREATE. The EA data is embedded in the create request's system buffer and is not exposed to minifilters registered only for IRP_MJ_SET_EA. A minifilter that inspects the EA content of IRP_MJ_CREATE's `Irp->AssociatedIrp.SystemBuffer` would observe the data, but this requires explicit implementation beyond standard minifilter registration for create completion.
 
 ### Kernel Callbacks Triggered
 
@@ -157,7 +157,7 @@ Mode 0 leaves a standard USN_REASON_FILE_CREATE record (unavoidable for new file
 - **FSCTL_MARK_HANDLE**: No known Sigma rules target this FSCTL. However, ETW FileIO providers logging FSCTL operations would record it. The FSCTL itself requires SE_MANAGE_VOLUME_NAME.
 - **EA attribute presence**: NTFS EA attributes are uncommon on user-created files. Forensic sweeps that enumerate `$EA` attributes across a volume (e.g., via `fsutil`, MFT parsing, or NtQueryEaFile scans) would discover staged data regardless of how it was written. The data is at rest in a standard NTFS attribute, not hidden from the file system.
 
-### Structural Limitations (Honest Assessment)
+### Structural Limitations
 
 1. **MEM_PRIVATE execution**: The BOF runs on the beacon's heap. Memory provenance checks (Moneta, vmemscan) will flag the executing region as unbacked private executable memory. This is a structural constraint of all BOFs, not specific to PhantomEA.
 2. **EA data at rest**: Data stored in the `$EA` attribute is not encrypted or obfuscated by this BOF. It persists on disk in cleartext and is readable by any process with FILE_READ_EA access to the file.
