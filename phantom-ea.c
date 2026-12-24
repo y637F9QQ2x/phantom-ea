@@ -292,7 +292,7 @@ static ULONG build_ea_buffer(BYTE **out,
 
 void go(char *args, int len)
 {
-    /* ---- Null-args guard ------------------------------------------- */
+    /* Null-args guard */
     if (!args || len < 2) {
         BeaconPrintf(CALLBACK_ERROR, "no args");
         g_init = 0;
